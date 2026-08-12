@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+# Disallow catalogue HTML pages from being indexed individually (they are internal viewer pages)
+Disallow: /catalogue-dry-type.html
+Disallow: /catalogue-padmounted.html
+Disallow: /catalogue-power.html
+Disallow: /catalogue-station.html
+
+# Sitemap location
+Sitemap: https://skatransformers.com/sitemap.xml

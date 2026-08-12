@@ -1,0 +1,114 @@
+# ============================================================
+# SKA Transformers — Apache Security Configuration
+# ============================================================
+
+# ── 1. HTTPS Enforcement (uncomment once SSL is active) ──────
+# <IfModule mod_rewrite.c>
+#   RewriteEngine On
+#   RewriteCond %{HTTPS} off
+#   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# </IfModule>
+
+# ── 2. HTTP Security Headers ─────────────────────────────────
+<IfModule mod_headers.c>
+
+  # Prevent browsers guessing MIME types (stops MIME-sniffing attacks)
+  Header always set X-Content-Type-Options "nosniff"
+
+  # Deny loading this site inside any iframe (clickjacking protection)
+  Header always set X-Frame-Options "DENY"
+
+  # XSS filter — legacy but still useful for older browsers
+  Header always set X-XSS-Protection "1; mode=block"
+
+  # Control referrer information sent to external sites
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+  # Restrict browser feature access (microphone, camera, geolocation, etc.)
+  Header always set Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
+
+  # HTTP Strict Transport Security — forces HTTPS for 1 year (enable after SSL)
+  # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+
+  # Content Security Policy — allows Google Fonts, Bootstrap CDN, AOS CDN
+  # Note: 'unsafe-inline' required for Bootstrap components and site inline styles/scripts
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com fonts.googleapis.com; font-src 'self' fonts.gstatic.com cdn.jsdelivr.net data:; img-src 'self' data: maps.googleapis.com maps.gstatic.com; frame-src maps.google.com www.google.com; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self';"
+
+  # Remove server version fingerprint from responses
+  Header unset Server
+  Header always unset X-Powered-By
+  Header unset X-AspNet-Version
+
+</IfModule>
+
+# ── 3. Disable Directory Browsing ────────────────────────────
+Options -Indexes
+
+# ── 4. Block Access to Sensitive Files ───────────────────────
+<FilesMatch "(^\.htaccess|\.htpasswd|\.env|\.git|\.gitignore|\.DS_Store|Thumbs\.db|web\.config|composer\.(json|lock)|package\.json|package-lock\.json)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order Allow,Deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# ── 5. Block Bad Bots & Scanners ─────────────────────────────
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Block common vulnerability scanners
+  RewriteCond %{HTTP_USER_AGENT} (sqlmap|nikto|nessus|masscan|nmap|dirbuster|zgrab|wpscan) [NC]
+  RewriteRule .* - [F,L]
+
+  # Block requests with no User-Agent (most bots)
+  RewriteCond %{HTTP_USER_AGENT} ^-?$
+  RewriteRule .* - [F,L]
+
+  # Block suspicious query strings (SQL injection, path traversal)
+  RewriteCond %{QUERY_STRING} (\.\./|%2e%2e%2f|%252e%252e%252f) [NC,OR]
+  RewriteCond %{QUERY_STRING} (<|>|%3c|%3e|%27|%22|script|union|select|insert|drop|delete|update|exec) [NC]
+  RewriteRule .* - [F,L]
+
+</IfModule>
+
+# ── 6. Prevent Image Hotlinking ──────────────────────────────
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP_REFERER} !^$
+  RewriteCond %{HTTP_REFERER} !^https?://(www\.)?skatransformers\.com [NC]
+  RewriteCond %{REQUEST_URI} \.(jpg|jpeg|png|gif|webp|svg)$ [NC]
+  RewriteRule \.(jpg|jpeg|png|gif|webp|svg)$ - [F,NC]
+</IfModule>
+
+# ── 7. Enable Compression ────────────────────────────────────
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json image/svg+xml
+</IfModule>
+
+# ── 8. Browser Caching ───────────────────────────────────────
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/html                  "access plus 1 hour"
+  ExpiresByType text/css                   "access plus 1 month"
+  ExpiresByType application/javascript     "access plus 1 month"
+  ExpiresByType image/jpeg                 "access plus 6 months"
+  ExpiresByType image/png                  "access plus 6 months"
+  ExpiresByType image/webp                 "access plus 6 months"
+  ExpiresByType image/svg+xml              "access plus 6 months"
+  ExpiresByType application/font-woff2     "access plus 1 year"
+  ExpiresByType application/pdf            "access plus 1 month"
+</IfModule>
+
+# ── 9. Custom Error Pages ────────────────────────────────────
+ErrorDocument 404 /404.html
+
+# ── 10. File Extension Security ──────────────────────────────
+# Block execution of scripts in upload directories (defensive)
+<FilesMatch "\.(php|php3|php4|php5|phtml|pl|py|jsp|asp|aspx|sh|cgi)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+</FilesMatch>
